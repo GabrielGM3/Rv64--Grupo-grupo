@@ -1,5 +1,5 @@
 """Análises de vivacidade por bloco (ponto fixo) e por instrução."""
-from backend_api import Liveness
+from backend_api import InstructionLiveness, Liveness
 from ir import defs, uses
 
 
@@ -46,5 +46,22 @@ def solve_liveness(cfg):
 
 
 def solve_instruction_liveness(cfg, liveness):
-    """Retorne os conjuntos antes e depois de cada instrução."""
-    raise NotImplementedError("implemente solve_instruction_liveness")
+    """Retorna os conjuntos de vivacidade antes e depois de cada instrução."""
+    before = {}
+    after = {}
+
+    if not cfg.blocks:
+        return InstructionLiveness(before=before, after=after)
+
+    instructions = cfg.function.instructions
+    for block_id, block in cfg.blocks.items():
+        live = set(liveness.live_out[block_id])
+        for idx in range(block.stop - 1, block.start - 1, -1):
+            after[idx] = set(live)
+            instr = instructions[idx]
+            instr_uses = set(uses(instr))
+            instr_defs = set(defs(instr))
+            live = instr_uses | (live - instr_defs)
+            before[idx] = set(live)
+
+    return InstructionLiveness(before=before, after=after)
