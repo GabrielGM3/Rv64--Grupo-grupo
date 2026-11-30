@@ -1,6 +1,17 @@
 """Construção do grafo de interferência a partir dos LRs globais."""
 from ir import defs
 
+def _is_move(instr):
+    return any(cls.__name__ == "Move" for cls in type(instr).__mro__)
+
+
+def _move_source(instr):
+    for attr in ("src", "source", "rs", "rhs"):
+        if hasattr(instr, attr):
+            return getattr(instr, attr)
+    instr_uses = list(uses(instr))
+    return instr_uses[0] if len(instr_uses) == 1 else None
+
 
 def build_interference(cfg, points, ranges):
     graph = {lr: set() for lr in set(ranges.values())}
@@ -30,6 +41,12 @@ def build_interference(cfg, points, ranges):
         instr_defs = defs(instr)
         if not instr_defs:
             continue
+
+        excluded_lr = None
+        if _is_move(instr):
+            src_vreg = _move_source(instr)
+            if src_vreg is not None and (idx, "before", src_vreg) in ranges:
+                excluded_lr = ranges[(idx, "before", src_vreg)]
 
         live_after_lrs = [
             ranges[(idx, "after", vreg)]
