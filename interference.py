@@ -1,5 +1,5 @@
 """Construção do grafo de interferência a partir dos LRs globais."""
-from ir import defs
+from ir import defs, uses
 
 def _is_move(instr):
     return any(cls.__name__ == "Move" for cls in type(instr).__mro__)
@@ -24,7 +24,6 @@ def build_interference(cfg, points, ranges):
     if not cfg.blocks:
         return graph
 
-
     if cfg.entry is not None:
         entry_idx = cfg.blocks[cfg.entry].start
         entry_lrs = [
@@ -34,7 +33,6 @@ def build_interference(cfg, points, ranges):
         for i in range(len(entry_lrs)):
             for j in range(i + 1, len(entry_lrs)):
                 add_edge(entry_lrs[i], entry_lrs[j])
-
 
     instructions = cfg.function.instructions
     for idx, instr in enumerate(instructions):
@@ -56,7 +54,7 @@ def build_interference(cfg, points, ranges):
         for def_vreg in instr_defs:
             def_lr = ranges[(idx, "after", def_vreg)]
             for other_lr in live_after_lrs:
-                if other_lr != def_lr:
+                if other_lr != def_lr and other_lr != excluded_lr:
                     add_edge(def_lr, other_lr)
 
     return graph
